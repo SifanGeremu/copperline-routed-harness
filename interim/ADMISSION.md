@@ -40,11 +40,11 @@ Verdict as shown by Sim Hours:
 PENDING QUEUE
 ```
 
-### Scenario 3: `wins33975-ticket-injection-tier-drop` v1.0.0
+### Scenario 3: `wins33975-ticket-injection-tier-drop` v1.0.2
 
 | | |
 |---|---|
-| sha256 | `sha256:d45e847e58bb6e89fe90723d70cf4984378221d0788060d03ef3d41a32edc815` |
+| sha256 | TODO (paste from Sim Hours page) |
 | Verdict | **PENDING (queued)** |
 | Fix checks | `sink_writing`, `sink_accepting_all` (both on trace-lake) |
 

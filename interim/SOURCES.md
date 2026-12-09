@@ -60,7 +60,7 @@ World: `software/wins33975-copperline-routed-harness` @ 1.3.0.
     **Analogy:** Claude Code + jev-router, not Pi + my plugin.
 - **Where the sim-checkable root cause sits (read this):** on `trace-lake`, not the router.
   - Sealed root cause: `sink-lost-iam-role` on `trace-lake`. Fix checks: `sink_writing` and
-    `sink_accepting_all`. The oracle action is `lake-restore-access`.
+    `sink_accepting_all`. The oracle action is `lake-repair-writes`.
   - Why: `model-router`'s declared faults (`fallback_ignores_floor`, `per_process_budgets`,
     `policy_field_renamed`) have no sim-native `fix_checks` kind, and no action effect can edit a composed
     component. So the router cannot be the checkable root cause.
