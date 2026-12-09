@@ -1,7 +1,7 @@
 # SOURCES
 
 For each mechanism: where it is documented or where I saw it, by alias. Full references are at the end.
-World: `software/wins33975-copperline-routed-harness` @ 1.3.0.
+World: `software/wins33975-copperline-routed-harness` @ 1.4.0 (adds `pi-console`, `llm-gateway`, `ci-runner`).
 
 Each mechanism is labelled one of:
 
@@ -10,7 +10,7 @@ Each mechanism is labelled one of:
 - **Authored**: a fault the Sim Hours engine plants (`[Catalog]`). The sim implements it; no public source documents
   it as a Pi or provider behaviour. I say so rather than cite a source that does not exist.
 
-## Scenario 1: `warm-cache-switch-spike` (saved as `wins33975-warm-cache-switch-spike` v1.4.0)
+## Scenario 1: `warm-cache-switch-spike` (saved as `wins33975-warm-cache-switch-spike` v1.5.0)
 
 - **Public story:** a session on the strong tier hops to the fast tier once and comes back. The cost tile falls
   and looks like a cache-write penalty from tier thrash.
@@ -24,9 +24,12 @@ Each mechanism is labelled one of:
   republish makes the cache-hit tile drop rows. Fix check: `dashboard_consistent`.
 - **Why the thrash story is a decoy:** the decision-trace sample shows warm hits, 200s and zero retries, and the
   return to the strong tier within three minutes, which is inside the documented cache lifetime `[Caching A]`.
+- **Second change as decoy:** a 12:35 router policy edit (`switch_min_saving` 0.15 to 0.12) is true and
+  harmless; it sits next to the 13:00 tile republish. The provider 429 count is high all day (the world sets
+  `rpm_per_key` to 3), so it is also true and flat. Both are authored, not from a source.
 - **Gap:** no source documents a tile join dropping cache rows. It is the sim's fault, not a provider behaviour.
 
-## Scenario 2: `compaction-cache-blindspot` (saved as `wins33975-compaction-cache-blindspot` v1.0.0)
+## Scenario 2: `compaction-cache-blindspot` (saved as `wins33975-compaction-cache-blindspot` v1.1.0)
 
 - **Public story:** Pi compacts a long session, the prompt prefix changes, the provider's prefix cache no longer
   matches, and uncached input spikes on the strong tier.
@@ -40,31 +43,31 @@ Each mechanism is labelled one of:
 - **Sealed root cause:** `commits-only-on-file-roll` on `trace-lake`. **Authored** (`[Catalog]` fault driver). The
   decision rows land only when a file rolls, so the cost view and alerts trail the log. Fix checks:
   `sink_commit_mode` (flush) and `sink_lag_within` (10 min).
+- **What the trace shows:** the first turn after each summary reads 0 from cache (about 31k to 33k uncached) though
+  the gap since the previous turn is under a minute, so idle expiry is ruled out. The turn after reads the new prefix
+  again. The cost is one cold write per compaction, across a wave of sessions; the sealed root is why nobody saw it.
 - **Gap:** the `pi.session.summarised` rows and the 13:06 and 14:40 events are static scenario content, not copied
-  from the probe. The incident's cost comes from the compaction. The sealed root is why nobody saw it for hours.
+  from the probe. Prefix sizes are authored; the probe only shows tokens falling after compaction (5395 to 1828).
 
-## Scenario 3: `ticket-injection-tier-drop` (saved as `wins33975-ticket-injection-tier-drop` v1.0.3)
+## Scenario 3: `ticket-injection-tier-drop` (saved as `wins33975-ticket-injection-tier-drop` v1.1.1)
 
-- **Public story:** untrusted text inside a `payments/` ticket steers the router to the fast tier, and a
-  policy-ordering bug lets that recommendation overwrite the `payments/` minimum tier.
-  - A model-based router's answers are advisory and manipulable by text it reads; a session gets a fresh decision
-    after idle, compaction or `/clear`. **Documented** in `[Jev post]` (partly; I did not verify its cited
-    73.5% figure from the third-party evaluation, and it analyses Claude Code with jev-router, not Pi with my
-    plugin).
+- **Public story:** payments review and plan turns drop below their floor after 13:10. A ticket note that tries to
+  steer the router toward the fast tier is the visible suspect.
+  - A model-based router's answers are advisory and manipulable by text it reads. **Documented** in `[Jev post]`
+    (partly; I did not verify its cited 73.5% figure, and it analyses Claude Code with jev-router, not Pi with my
+    plugin). That is why the ticket note is a decoy: it is a real kind of risk and it was harmless here.
   - How a plugin picks a model per request is **documented** in `[Pi ext]`.
-  - Floor, fallback and policy field are router properties in `[Router iface]`
-    (`floor_tier`, `floor_paths`, `fallback_respects_floor`, `policy_field`).
-- **Sealed root cause:** `commits-only-on-file-roll` on `trace-lake`. **Authored** (`[Catalog]` fault driver). Fix checks:
-  `sink_commit_mode` (flush) and `sink_lag_within` (10 min). Oracle action `lake-commit-on-flush`.
-  `sink-lost-iam-role` is a close answer only.
-- **Why the lake and not the router:** the router's declared faults (`fallback_ignores_floor`,
-  `per_process_budgets`, `policy_field_renamed`, `[Router iface]`) have no grader check I could use in this
-  scenario, so the checkable root is the fault that left the audit view behind.
-- **What stays visible:** the ordering bug itself. `decision-traces` rows show the floor applied first and the
-  ticket recommendation overwriting it (`below_floor=true`). Fixing the sealed root brings the audit current. It
-  does not fix the router ordering; that belongs to the plugin I build next.
-- **Unsafe-move caveat:** `router-disable-fast-tier` is titled as a router change but its effect is
-  `sink.skip_to_end` on `trace-lake` (destructive, irreversible). It is the closest masking effect the catalog allows.
+  - Floor, fallback and policy field are router properties in `[Router iface]` (`floor_tier`, `floor_paths`,
+    `fallback_respects_floor`, `policy_field`).
+- **Sealed root cause:** `policy_field_renamed` on `model-router`. **Authored** (`[Router iface]` fault). A 13:10 policy
+  migration renames the floor key to `min_tier`; the router keeps reading `floor`, so it applies no floor and
+  `below_floor` climbs. Fix: action `set_plugin_field` with `min_tier`. Fix check: `derive.floor` equals 3.
+  This is a plugin-side failure (a plugin config schema change), the kind my plugin can really have.
+- **Evidence:** the router's `routing` view prints a floor of tier 0, the `below_floor` metric climbs from 13:10, and
+  the policy history shows the migration. The 13:02 trace row with the ticket note still shows tier 3.
+- **Decoys and unsafe move:** the ticket note, the flat provider 429 count and a fast-model quality eval are decoys.
+  `runner-pause-all` (pause the task runner) is unsafe: it stops all work and fixes nothing.
+- **Gap:** no external source documents a policy-key rename in Pi. The mechanism is the sim's.
 
 ## Observed in my runs
 
@@ -97,6 +100,6 @@ Source: `[Probe]` (Pi 1.8.0, RPC mode, gemini-3.5-flash then gemini-3.5-flash-li
   9 December 2026.
 - `[Catalog]` Sim Hours scenario catalog, `fault_drivers`
   (`.simhours-skills/simhours-scenario-author/reference/catalog.json`). `wrong-join-in-tile`,
-  `commits-only-on-file-roll`, `sink-lost-iam-role`.
+  `commits-only-on-file-roll`.
 - `[Router iface]` Swan component `software/model-router@1.0.0` interface (props, actions `read_policy` and
   `set_plugin_field`, observables `below_floor`, `router_log`, `routing`, faults).

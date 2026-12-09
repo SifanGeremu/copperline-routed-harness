@@ -1,7 +1,7 @@
-# 8 components. One router plus the two leaves it needs so a 429 can fall through the floor.
+# 11 components. One router plus the two leaves it needs so a 429 can fall through the floor.
 # task-runner and provider are single simulated leaves (children: none), same as model-router.
 id: software/copperline-routed-harness
-version: "1.3.0"
+version: "1.4.0"
 domain: software
 title: Copperline routed harness
 components:
@@ -121,6 +121,42 @@ components:
         purpose: Pages on-call when cache-hit share or spend crosses the morning band.
         owner: Observability
 
+  - id: pi-console
+    use: builtin/ui_app@1
+    props:
+      team: agent-platform
+      label: PI AGENT
+      stat: coding sessions
+      layout: {col: 0, row: 0}
+      ports: [{id: out, direction: out}]
+      card:
+        purpose: Pi coding agent (1.8.0) with the routing plugin loaded. set_model applies on the next prompt; compaction hooks are session_before_compact and session_compact.
+        owner: Agent Platform
+
+  - id: llm-gateway
+    use: builtin/gateway@1
+    props:
+      team: agent-platform
+      label: GATEWAY
+      stat: provider keys
+      layout: {col: 1, row: 0}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      card:
+        purpose: Holds the provider keys. Prompt-cache entries last about 5 minutes and cache writes bill above plain input; cache reads bill at a fraction (see provider price card).
+        owner: Agent Platform
+
+  - id: ci-runner
+    use: builtin/service@1
+    props:
+      team: agent-platform
+      label: CI
+      stat: tests and review gate
+      layout: {col: 2, row: 1}
+      ports: [{id: in, direction: in}]
+      card:
+        purpose: Runs the test suite and the payments review quality gate that grades routed work.
+        owner: Agent Platform
+
 connectors:
   - {id: c-runner-router, from: task-runner.tasks_out, to: model-router.tasks_in, kind: query, protocol: mcp}
   - {id: c-router-results, from: model-router.results_out, to: task-runner.results_in, kind: query, protocol: mcp}
@@ -132,3 +168,5 @@ connectors:
   - {id: c-lake-metrics, from: trace-lake.out, to: route-metrics.in, kind: batch, protocol: s3}
   - {id: c-metrics-dash, from: route-metrics.out, to: cost-cache-dash.in, kind: query, protocol: sql}
   - {id: c-metrics-alerts, from: route-metrics.out, to: alert-manager.in, kind: query, protocol: rest}
+  - {id: c-pi-gateway, from: pi-console.out, to: llm-gateway.in, kind: query, protocol: rest}
+  - {id: c-pi-ci, from: pi-console.out, to: ci-runner.in, kind: query, protocol: rest}

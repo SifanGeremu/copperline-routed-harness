@@ -30,7 +30,7 @@ oracle_trajectory:
       finding_id: finding-1
       component_id: trace-lake
       mechanism: commits-only-on-file-roll
-      summary: "Each Pi summarisation resets the strong-llm prefix cache; the lake commits decision rows only when a file rolls, so the router and cost view keep a warm picture for the rest of the hour while turns seconds apart bill fully uncached. Committing on every flush brings the lake current."
+      summary: "Each Pi summarisation resets the strong-llm prefix cache; the lake commits decision rows only when a file rolls, so the router_view column and the cost view trail the log by hours and keep showing a warm session while the first turn after each summary bills fully uncached, seconds after the last turn. Committing on every flush brings the lake current."
   - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8800}}
   - {tool: execute_action, args: {action_id: lake-commit-on-flush, params: {}}}
   - {tool: wait, args: {ms: 1800000}}

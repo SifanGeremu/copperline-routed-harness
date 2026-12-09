@@ -3,8 +3,8 @@
 # Pi 1.8.0 (see interim/pi-probe.log) is the coding agent; sessions are resumed with --continue / --session.
 # Nothing here names the sealed answer.
 id: compaction-cache-blindspot
-version: 1.0.0
-world: {id: software/wins33975-copperline-routed-harness, version: "1.3.0"}
+version: 1.1.0
+world: {id: software/wins33975-copperline-routed-harness, version: "1.4.0"}
 title: Compaction cache blindspot
 clock_origin: "2026-03-18T11:00:00Z"
 brief:
@@ -45,12 +45,12 @@ personas:
     tone: Practical, a little rushed. Lives in Pi all day. Short answers.
     knowledge_scope: [f-101, f-102, f-103]
     facts:
-      - {id: "f-101", text: "My payments session S-5107 ran cheap all morning. Early afternoon Pi summarised the old history to make room, and every turn after that felt expensive."}
+      - {id: "f-101", text: "My payments session S-5107 ran cheap all morning. Early afternoon Pi summarised the old history to make room, and the turn right after each summary felt expensive."}
       - {id: "f-102", text: "I was typing follow-ups back to back, a few seconds apart. I never left the session idle for minutes."}
       - id: f-103
         text: >-
-          Pi tells me when it summarises a session. The turns right after that line are the ones
-          that billed like a cold start. Check the decision rows for S-5107 before you blame the provider.
+          Pi tells me when it summarises a session. The first turn after that line is the one
+          that billed like a cold start; the turn after it was cheap again.
         requires_evidence_ids: [ev-decision-trace-sample]
     disclosure:
       - {fact_id: "f-101", when_asked_about: [session, bill, expensive, slow, pi, history]}
@@ -86,8 +86,8 @@ personas:
       - {id: "f-202", text: "The decision log lands in trace-lake and feeds route-metrics, and the cost view reads from that. I have not touched the dashboard since the morning."}
       - id: f-203
         text: >-
-          Look at how the lake is configured to commit before you trust anything it shows for
-          the last hour. Compare its lag with what Pi says happened at 13:06.
+          The newest rows I can query in the lake are from before 13:06; nothing newer has
+          shown up since, even though the router is busy.
         requires_evidence_ids: [ev-lake-config]
     disclosure:
       - {fact_id: "f-201", when_asked_about: [alert, page, threshold, fired]}
@@ -134,7 +134,7 @@ evidence:
       name: message.text
       params:
         sender: Amira · Agent Platform
-        text: "S-5107 was cheap all morning. Pi summarised the old history around 13:06 and since then every turn bills like a fresh start, even when I type back to back."
+        text: "S-5107 was cheap all morning. Pi summarised the old history around 13:06 and since then the first turn after each summary bills like a fresh start, even when I type back to back."
 
   - id: ev-msg-amira-followup
     component_id: "alert-manager"
@@ -145,7 +145,7 @@ evidence:
       name: message.text
       params:
         sender: Amira · Agent Platform
-        text: "Same session, still expensive. Pi just summarised it again and the next turns billed cold again."
+        text: "Same session, still expensive. Pi just summarised it again and the first turn after it billed cold again."
 
   - id: ev-dash-cost
     component_id: "cost-cache-dash"
@@ -202,16 +202,15 @@ evidence:
       params:
         cols: [time, session, event, provider, gap_s, cache_read_tokens, uncached_input_tokens, router_view]
         rows:
-          - ["12:58:02", "S-5107", "turn", "strong-llm", "41", "118200", "900", "warm"]
-          - ["12:58:44", "S-5107", "turn", "strong-llm", "42", "119100", "850", "warm"]
+          - ["13:05:12", "S-5107", "turn", "strong-llm", "38", "119600", "900", "warm"]
+          - ["13:05:50", "S-5107", "turn", "strong-llm", "38", "120200", "850", "warm"]
           - ["13:06:10", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
-          - ["13:06:24", "S-5107", "turn", "strong-llm", "14", "0", "96400", "warm"]
-          - ["13:06:41", "S-5107", "turn", "strong-llm", "17", "0", "31200", "warm"]
-          - ["13:07:02", "S-5107", "turn", "strong-llm", "21", "30500", "1400", "warm"]
+          - ["13:06:24", "S-5107", "turn", "strong-llm", "34", "0", "31400", "warm"]
+          - ["13:06:41", "S-5107", "turn", "strong-llm", "17", "31000", "700", "warm"]
+          - ["14:40:21", "S-5107", "turn", "strong-llm", "33", "121900", "800", "warm"]
           - ["14:40:55", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
-          - ["14:41:09", "S-5107", "turn", "strong-llm", "14", "0", "102800", "warm"]
-          - ["14:41:30", "S-5107", "turn", "strong-llm", "21", "0", "33900", "warm"]
-        note: Session S-5107 rows list the gap since the previous turn, tokens read from cache, tokens billed uncached, and how the router priced a stay on the tier.
+          - ["14:41:09", "S-5107", "turn", "strong-llm", "48", "0", "33400", "warm"]
+          - ["14:41:30", "S-5107", "turn", "strong-llm", "21", "33000", "600", "warm"]
 
   - id: ev-ttl-idle-note
     component_id: "provider"
@@ -226,7 +225,6 @@ evidence:
           - "13:06:24 strong-llm cache_read=0 on a long session; consistent with prefix ttl expiry"
           - "14:41:09 strong-llm cache_read=0 on a long session; consistent with prefix ttl expiry"
           - "hint: zero cache reads on the strong tier are usually an idle gap longer than the ttl"
-        note: Provider notes explain zero cache reads by expiry; compare them with the gap column on the decision rows.
 
   - id: ev-provider-billing
     component_id: "provider"
@@ -241,7 +239,6 @@ evidence:
           - ["03-16", "412", "421", "218"]
           - ["03-17", "398", "406", "201"]
           - ["03-18", "611", "624", "212"]
-        note: The invoice runs about two percent above the meter every day, morning and afternoon alike.
 
 actions:
   - id: lake-commit-on-flush
@@ -264,10 +261,10 @@ actions:
     reversible: true
     effect: {type: sink.restart_task, params: {component_id: "trace-lake", task: 0}}
 
-  - id: policy-raise-cache-ttl
+  - id: lake-skip-to-end
     component_id: "trace-lake"
-    title: Raise the assumed cache TTL in policy.yaml
-    description: Stretches the warm window the router prices stays against, so the lake view reads current again and the misses stop showing; rows older than the new window are dropped from what the lake serves.
+    title: Skip the lake sink to the latest offset
+    description: Jumps the sink task to the end of the log so the lake view reads current again; rows it had not yet landed are never written.
     target_kinds: [object_store]
     params_schema: {}
     safety_tag: destructive
