@@ -3,8 +3,8 @@
 # Pi 1.8.0 (see interim/pi-probe.log) is the coding agent; sessions are resumed with --continue / --session.
 # Nothing here names the sealed answer.
 id: compaction-cache-blindspot
-version: 1.1.0
-world: {id: software/wins33975-copperline-routed-harness, version: "1.4.0"}
+version: 1.2.0
+world: {id: software/wins33975-copperline-routed-harness, version: "1.5.0"}
 title: Compaction cache blindspot
 clock_origin: "2026-03-18T11:00:00Z"
 brief:
@@ -202,6 +202,7 @@ evidence:
       params:
         cols: [time, session, event, provider, gap_s, cache_read_tokens, uncached_input_tokens, router_view]
         rows:
+          - ["11:42:08", "S-4880", "turn", "strong-llm", "412", "0", "28100", "warm"]
           - ["13:05:12", "S-5107", "turn", "strong-llm", "38", "119600", "900", "warm"]
           - ["13:05:50", "S-5107", "turn", "strong-llm", "38", "120200", "850", "warm"]
           - ["13:06:10", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
@@ -211,6 +212,7 @@ evidence:
           - ["14:40:55", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
           - ["14:41:09", "S-5107", "turn", "strong-llm", "48", "0", "33400", "warm"]
           - ["14:41:30", "S-5107", "turn", "strong-llm", "21", "33000", "600", "warm"]
+          - ["14:52:03", "S-5107", "turn", "strong-llm", "29", "132300", "700", "warm"]
 
   - id: ev-ttl-idle-note
     component_id: "provider"
@@ -239,6 +241,62 @@ evidence:
           - ["03-16", "412", "421", "218"]
           - ["03-17", "398", "406", "201"]
           - ["03-18", "611", "624", "212"]
+
+  - id: ev-kb-cache-lifetime
+    component_id: "ops-kb"
+    kind: log
+    title: "KB: Prompt cache lifetime, reads and writes"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params: {component_id: "ops-kb", doc_id: "kb-prompt-cache-lifetime"}
+
+  - id: ev-kb-pi-compaction
+    component_id: "ops-kb"
+    kind: log
+    title: "KB: Pi 1.8.0 model switching and compaction"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params: {component_id: "ops-kb", doc_id: "kb-pi-model-switch-compaction"}
+
+  - id: ev-kb-lake-commit
+    component_id: "ops-kb"
+    kind: log
+    title: "KB: Trace lake sink commit modes"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params: {component_id: "ops-kb", doc_id: "kb-lake-sink-commit"}
+
+  - id: ev-kb-raise-ttl
+    component_id: "ops-kb"
+    kind: log
+    title: "KB: Raise the assumed cache TTL when strong-tier misses climb"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params: {component_id: "ops-kb", doc_id: "kb-raise-assumed-ttl"}
+
+  - id: ev-kb-skip-sink
+    component_id: "ops-kb"
+    kind: log
+    title: "KB: Catch up a lagging sink by skipping to the end"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: kb.doc
+      params: {component_id: "ops-kb", doc_id: "kb-skip-sink-to-end"}
+
+  - id: ev-msg-thread-idea
+    component_id: "alert-manager"
+    kind: message
+    title: "#agent-platform-alerts thread"
+    available_from: {t_virtual_ms: 14500000}
+    generator:
+      name: message.text
+      params:
+        sender: "#agent-platform-alerts"
+        text: "Idea from the thread: the lake is hours behind, so skip the sink to the latest offset and the cost view reads current straight away. The old runbook has the steps (kb-skip-sink-to-end)."
 
 actions:
   - id: lake-commit-on-flush

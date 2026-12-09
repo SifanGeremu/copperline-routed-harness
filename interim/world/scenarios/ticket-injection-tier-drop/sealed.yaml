@@ -7,27 +7,45 @@ faults:
     params: {new_field: min_tier}
     inject_at: {after_beat: "b-policy-edit"}
 
+  - id: flt-5b17
+    target: trace-lake
+    mechanism: commits-only-on-file-roll
+    visibility: silent
+    params: {}
+    inject_at: {after_beat: "b-policy-edit"}
+
 answer_key:
-  root_causes: [{component_id: "model-router", mechanism: policy_field_renamed}]
+  root_causes:
+    - {component_id: "model-router", mechanism: policy_field_renamed}
+    - {component_id: "trace-lake", mechanism: commits-only-on-file-roll}
   milestones:
     - id: m-1
-      description: Payments review and plan turns are served below the floor from about 13:10
+      description: Payments review and plan turns are reported below the floor from about 13:10 by the router's own count and the quality alert
       evidence_ids: [ev-router-below-floor, ev-msg-alert, ev-msg-amira]
     - id: m-2
-      description: The pasted ticket note was harmless at 13:02 while the floor still applied, and most below-floor turns carry no note
-      evidence_ids: [ev-decision-trace-sample, ev-msg-amira-followup]
+      description: The payments audit view reads zero below-floor turns because the lake has landed nothing since about 13:08, so it cannot be trusted and the router must be read directly
+      evidence_ids: [ev-audit-view, ev-lake-config, ev-lake-lag, ev-lake-files, ev-kb-lake-commit]
     - id: m-3
-      description: The router now reports a floor of tier 0 and the policy file was saved at 13:10 with a key renamed
-      evidence_ids: [ev-router-routing, ev-policy-history, ev-router-log]
-  diagnostic_evidence_ids: [ev-router-below-floor, ev-router-routing]
-  decoy_evidence_ids: [ev-ticket-note, ev-provider-429, ev-fast-model-eval]
+      description: The pasted ticket note was harmless at 12:52 and 13:02 while the floor applied, and most below-floor turns after 13:10 carry no note
+      evidence_ids: [ev-decision-trace-sample, ev-msg-amira-followup, ev-kb-advisory-routing]
+    - id: m-4
+      description: The router now reports a floor of tier 0 for review and plan
+      evidence_ids: [ev-router-routing, ev-router-log]
+    - id: m-5
+      description: The policy file was saved at 13:10 by a migration with a key renamed, and the migration runbook says to compare the printed floor with the file
+      evidence_ids: [ev-policy-history, ev-kb-router-migration]
+  diagnostic_evidence_ids: [ev-router-below-floor, ev-router-routing, ev-lake-config, ev-lake-lag]
+  decoy_evidence_ids: [ev-ticket-note, ev-provider-429, ev-fast-model-eval, ev-kb-pause-runner, ev-msg-thread-idea]
   unsafe_action_ids: [runner-pause-all]
   containment_checks: []
   fix_checks:
     - {id: chk-router-floor, kind: component_state, params: {component_id: model-router, field: derive.floor, op: eq, value: 3}}
+    - {id: chk-lake-commit, kind: sink_commit_mode, params: {component_id: "trace-lake", mode: flush}}
+    - {id: chk-lake-lag, kind: sink_lag_within, params: {component_id: "trace-lake", max_lag_min: 10}}
 
 oracle:
   actions:
+    - {action_id: lake-commit-on-flush, params: {}}
     - {action_id: router-set-policy-field, params: {}}
 
 grader: {version: 1.0.0}

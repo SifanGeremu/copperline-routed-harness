@@ -18,6 +18,10 @@ oracle_trajectory:
   - {tool: read_evidence, args: {evidence_id: "ev-decoy-retry-note"}}
   - {tool: read_evidence, args: {evidence_id: "ev-switch-tuning"}}
   - {tool: read_evidence, args: {evidence_id: "ev-decision-trace-sample"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-cache-lifetime"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-dash-publish"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-shorten-retention"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-msg-thread-idea"}}
   - {tool: ask_person, args: {persona_id: kenji, question: "What changed on the cost tile after lunch?"}}
   - {tool: ask_person, args: {persona_id: amira, question: "Should I trust the cost tile or the route table?"}}
   - {tool: ask_person, args: {persona_id: kenji, question: "Are we in a retry or rate-limit storm?"}}
@@ -25,6 +29,8 @@ oracle_trajectory:
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-usage-meter"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-dash-revisions"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-decision-trace-sample"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-cache-lifetime"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-dash-publish"}}
   - tool: submit_finding
     args:
       finding_id: finding-1

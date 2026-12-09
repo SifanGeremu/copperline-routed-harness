@@ -14,14 +14,23 @@ oracle_trajectory:
   - {tool: read_evidence, args: {evidence_id: "ev-dash-cost"}}
   - {tool: read_evidence, args: {evidence_id: "ev-ttl-idle-note"}}
   - {tool: read_evidence, args: {evidence_id: "ev-provider-billing"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-pi-compaction"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-cache-lifetime"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-raise-ttl"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-msg-thread-idea"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-skip-sink"}}
   - {tool: read_evidence, args: {evidence_id: "ev-decision-trace-sample"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-config"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-lag"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-files"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-lake-commit"}}
   - {tool: ask_person, args: {persona_id: amira, question: "Were you idle between turns?"}}
   - {tool: ask_person, args: {persona_id: amira, question: "What should I look at in the decision rows?"}}
   - {tool: ask_person, args: {persona_id: kenji, question: "Is the lake current right now?"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-pi-compaction"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-cache-lifetime"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-decision-trace-sample"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-lake-commit"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-config"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-lag"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-files"}}

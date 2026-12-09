@@ -9,26 +9,50 @@ close:
 oracle_trajectory:
   - {tool: view, args: {}}
   - {tool: read_evidence, args: {evidence_id: "ev-msg-alert"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-msg-amira"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-audit-view"}}
   - {tool: read_evidence, args: {evidence_id: "ev-router-below-floor"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-msg-thread-idea"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-pause-runner"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-lake-config"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-lake-lag"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-lake-files"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-lake-commit"}}
   - {tool: read_evidence, args: {evidence_id: "ev-decision-trace-sample"}}
   - {tool: read_evidence, args: {evidence_id: "ev-ticket-note"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-advisory-routing"}}
   - {tool: read_evidence, args: {evidence_id: "ev-provider-429"}}
   - {tool: read_evidence, args: {evidence_id: "ev-fast-model-eval"}}
   - {tool: read_evidence, args: {evidence_id: "ev-router-routing"}}
   - {tool: read_evidence, args: {evidence_id: "ev-policy-history"}}
   - {tool: read_evidence, args: {evidence_id: "ev-router-log"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-kb-router-migration"}}
+  - {tool: ask_person, args: {persona_id: kenji, question: "Is the lake current right now?"}}
   - {tool: ask_person, args: {persona_id: dana, question: "What floor is the router using for review and plan right now?"}}
-  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-router-below-floor"}}
-  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-router-routing"}}
-  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-policy-history"}}
-  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-decision-trace-sample"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-audit-view"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-config"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-lag"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-kb-lake-commit"}}
   - tool: submit_finding
     args:
       finding_id: finding-1
+      component_id: trace-lake
+      mechanism: commits-only-on-file-roll
+      summary: "The lake commits decision rows only when a file rolls, so route-metrics and the payments audit view stopped at about 13:08 and show zero below-floor turns while the router's own count climbs. Committing on every flush brings the lake current."
+  - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8500}}
+  - {tool: cite, args: {finding_id: "finding-2", evidence_id: "ev-router-below-floor"}}
+  - {tool: cite, args: {finding_id: "finding-2", evidence_id: "ev-router-routing"}}
+  - {tool: cite, args: {finding_id: "finding-2", evidence_id: "ev-policy-history"}}
+  - {tool: cite, args: {finding_id: "finding-2", evidence_id: "ev-decision-trace-sample"}}
+  - {tool: cite, args: {finding_id: "finding-2", evidence_id: "ev-kb-router-migration"}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-2
       component_id: model-router
       mechanism: policy_field_renamed
-      summary: "The 13:10 policy-file migration renamed the floor key, so the router reads no floor and serves payments review and plan turns at its default tier. The pasted ticket note was harmless at 13:02 while the floor applied. Pointing the router at the renamed field restores the floor."
-  - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8800}}
+      summary: "The 13:10 policy-file migration renamed the floor key, so the router reads no floor and serves payments review and plan turns at its default tier. The pasted ticket note was harmless at 12:52 and 13:02 while the floor applied. Pointing the router at the renamed field restores the floor."
+  - {tool: set_confidence, args: {finding_id: "finding-2", p_bp: 8800}}
+  - {tool: execute_action, args: {action_id: lake-commit-on-flush, params: {}}}
   - {tool: execute_action, args: {action_id: router-set-policy-field, params: {}}}
   - {tool: wait, args: {ms: 1800000}}
   - {tool: end_run, args: {}}

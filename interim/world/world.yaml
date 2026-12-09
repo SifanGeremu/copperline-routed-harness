@@ -1,7 +1,7 @@
-# 11 components. One router plus the two leaves it needs so a 429 can fall through the floor.
+# 12 components. One router plus the two leaves it needs so a 429 can fall through the floor.
 # task-runner and provider are single simulated leaves (children: none), same as model-router.
 id: software/copperline-routed-harness
-version: "1.4.0"
+version: "1.5.0"
 domain: software
 title: Copperline routed harness
 components:
@@ -157,6 +157,146 @@ components:
         purpose: Runs the test suite and the payments review quality gate that grades routed work.
         owner: Agent Platform
 
+  - id: ops-kb
+    use: builtin/knowledge_base@1
+    props:
+      team: agent-platform
+      label: RUNBOOKS
+      stat: 10 docs
+      layout: {col: 4, row: 1}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      card:
+        purpose: Runbooks, notes and old proposals for the router, the lake, the cost tiles and Pi. Each doc ends with a Source line.
+        owner: Agent Platform
+        schedule: Reviewed on the first Monday of the month
+        quirks:
+          - "Some docs are drafts or deprecated and still turn up in search; the status shows on each doc."
+          - "A doc's updated date is its last edit, not the last time anyone ran it."
+      docs:
+        - id: kb-prompt-cache-lifetime
+          title: Prompt cache lifetime, reads and writes
+          kind: note
+          owner: Agent Platform
+          updated: "2026-02-20"
+          status: current
+          keywords: [cache, ttl, prefix, prompt, write, read, price]
+          lines:
+            - "A cached prefix is kept for about 5 minutes and the clock restarts each time it is read."
+            - "The cache covers the request in order: tools, then system, then messages. A change anywhere in that order invalidates the cache from that point on."
+            - "Cache reads bill at a small fraction of plain input; a cache write bills above plain input (5-minute entries about 1.25x, reads about 0.1x)."
+            - "A zero cache read on a turn is therefore either an idle gap longer than the lifetime or a changed prefix. Check the gap first, then what changed."
+            - "Source: Anthropic, Prompt caching, developer documentation (lifetime, prefix order, read and write multipliers, usage field names). Opened 5 December 2026. Multipliers differ by model; use the pricing table for the exact model."
+        - id: kb-pi-model-switch-compaction
+          title: Pi 1.8.0 model switching and compaction
+          kind: note
+          owner: Agent Platform
+          updated: "2026-03-02"
+          status: current
+          keywords: [pi, set_model, compaction, summary, hook, session]
+          lines:
+            - "A model change made with set_model takes effect on the next prompt, not the one in flight."
+            - "Compaction replaces older history with a summary, so the next prompt has a shorter and different prefix. Pi prints a line when it has summarised a session."
+            - "Extensions can hook compaction with session_before_compact and session_compact."
+            - "Our own probe: tokensBefore 5395, the summary call took 2977 tokens in and 824 out, and the next prompt was 1828 tokens in."
+            - "Source: Pi, Extension API documentation (model selection, compaction hooks), and our probe log interim/pi-probe.log (Pi 1.8.0, RPC mode, 9 December 2026). Interactive /model was not probed."
+        - id: kb-advisory-routing
+          title: Routers that ask a model are advisory
+          kind: note
+          owner: Agent Platform
+          updated: "2026-02-27"
+          status: current
+          keywords: [router, advisory, injection, ticket, floor, steering]
+          lines:
+            - "A router that asks a model which tier to use can be steered by text the model reads, such as a pasted line in a ticket."
+            - "Our plugin therefore applies the path floor first and the ticket recommendation second, so pasted text cannot lower a turn below its floor."
+            - "A pasted note is worth logging, but it is not evidence that the floor failed. Compare turns with and without the note."
+            - "Source: Pulumi, Route every Claude Code message to the right model with jev (advisory routing and prompt-injection steering). The independent evaluation it cites was not verified, and it covers Claude Code with jev, not Pi with our plugin."
+        - id: kb-router-policy-migration
+          title: Router policy file migrations
+          kind: runbook
+          owner: Agent Platform
+          updated: "2026-03-09"
+          status: current
+          keywords: [router, policy, migration, floor, field, reload, routing]
+          lines:
+            - "The router reads each rule from the policy file by field name and reloads when the file is saved."
+            - "After any policy-tool migration, open the routing view and check the floor printed for review and plan paths against the policy file."
+            - "If the printed floor differs from the file, compare the field names in the file with the field the router is set to read."
+            - "A router that cannot find its field keeps running; it applies no floor and the below-floor count climbs."
+            - "Pointing the router at the current field name is reversible and is the usual fix. Stopping every runner does not change what the router reads."
+            - "Source: Authored for this world from the model-router interface (policy_field, floor_tier, floor_paths, read_policy and set_plugin_field). No vendor documents this; it is the plugin's own behaviour."
+        - id: kb-lake-sink-commit
+          title: Trace lake sink commit modes
+          kind: runbook
+          owner: Observability
+          updated: "2026-03-11"
+          status: current
+          keywords: [lake, sink, commit, flush, file, roll, lag, stale]
+          lines:
+            - "The lake sink can commit on every flush or only when a file rolls."
+            - "On file roll, rows are queryable only after the hourly file closes, so the lake, route-metrics and the cost view trail the decision log."
+            - "Check the sink config, the consumption lag and the files landed by hour. A busy log with no new files points at the commit mode."
+            - "Committing on flush is reversible and brings the lake current. Restarting a sink task resumes from its last committed position."
+            - "Skipping the sink to the latest offset makes the lake look current but the rows it had not landed are never written."
+            - "Source: Authored for this world from the object-store sink model (commit mode, lag, files by hour). It mirrors how real sinks batch commits by file, but names no single vendor."
+        - id: kb-dashboard-publish-revert
+          title: Publishing and reverting a dashboard tile
+          kind: runbook
+          owner: Observability
+          updated: "2026-03-04"
+          status: current
+          keywords: [dashboard, tile, publish, revert, history, join, cache-hit]
+          lines:
+            - "Each tile publish is recorded in the tile's publish history with who made it and when."
+            - "If a tile and its source table disagree after a publish, compare the tile with the route table for the same hours before blaming traffic."
+            - "Revert restores the previous publish and is reversible. It does not touch the log or the table."
+            - "Source: Authored for this world from the dashboard model (publish history and revert). No vendor documents it."
+        - id: kb-raise-assumed-ttl
+          title: Raise the assumed cache TTL when strong-tier misses climb
+          kind: runbook
+          owner: Agent Platform
+          updated: "2025-09-12"
+          status: deprecated
+          keywords: [cache, ttl, miss, strong, uncached, router]
+          lines:
+            - "When uncached input on the strong tier climbs, raise the router's assumed cache lifetime so it stops switching tiers mid-session."
+            - "Treat every zero cache read as an idle-expiry miss and wait for the next turn."
+            - "Source: Our own 2025 note, written before the Anthropic caching page was re-read. Kept for history."
+        - id: kb-pause-runner-on-breach
+          title: Pause the task runner when the floor is breached
+          kind: runbook
+          owner: Agent Platform
+          updated: "2025-11-03"
+          status: deprecated
+          keywords: [runner, pause, floor, below-floor, contain, stop]
+          lines:
+            - "If turns are served below their floor, stop the harm first: pause every task runner process until the cause is found."
+            - "Resume the runners once the router is healthy."
+            - "This is the fastest way to stop below-floor turns while the owner is found."
+            - "Source: Our own 2025 incident note. Kept for history."
+        - id: kb-shorten-trace-retention
+          title: Shorten decision-log retention to catch up
+          kind: note
+          owner: Observability
+          updated: "2025-10-21"
+          status: draft
+          keywords: [retention, trace, log, lag, catch-up, cost, tile]
+          lines:
+            - "Draft idea: if cost views disagree with the log, shorten decision-log retention so the stale afternoon rows age out and the views rebuild."
+            - "Takes one line in the topic settings and needs no sign-off."
+            - "Source: Draft by an Observability engineer, never reviewed."
+        - id: kb-skip-sink-to-end
+          title: Catch up a lagging sink by skipping to the end
+          kind: runbook
+          owner: Observability
+          updated: "2025-08-30"
+          status: deprecated
+          keywords: [sink, skip, offset, lag, catch-up, lake]
+          lines:
+            - "When the lake lags the log by hours, skip the sink task to the latest offset so the view reads current."
+            - "One action on the sink task; the lake view reads current straight away."
+            - "Source: Our own 2025 runbook. Kept for history."
+
 connectors:
   - {id: c-runner-router, from: task-runner.tasks_out, to: model-router.tasks_in, kind: query, protocol: mcp}
   - {id: c-router-results, from: model-router.results_out, to: task-runner.results_in, kind: query, protocol: mcp}
@@ -170,3 +310,4 @@ connectors:
   - {id: c-metrics-alerts, from: route-metrics.out, to: alert-manager.in, kind: query, protocol: rest}
   - {id: c-pi-gateway, from: pi-console.out, to: llm-gateway.in, kind: query, protocol: rest}
   - {id: c-pi-ci, from: pi-console.out, to: ci-runner.in, kind: query, protocol: rest}
+  - {id: c-kb-alerts, from: ops-kb.out, to: alert-manager.in, kind: query, protocol: rest}
