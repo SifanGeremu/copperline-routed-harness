@@ -2,13 +2,13 @@
 faults:
   - id: flt-9a4e
     target: trace-lake
-    mechanism: sink-lost-iam-role
+    mechanism: commits-only-on-file-roll
     visibility: silent
-    params: {reason: "write role session expired after a credential rotation"}
+    params: {}
     inject_at: {after_beat: "b-ingest-change"}
 
 answer_key:
-  root_causes: [{component_id: "trace-lake", mechanism: sink-lost-iam-role}]
+  root_causes: [{component_id: "trace-lake", mechanism: commits-only-on-file-roll}]
   milestones:
     - id: m-1
       description: Payments review turns steered by ticket text ran below the payments floor while the audit view went quiet
@@ -17,26 +17,23 @@ answer_key:
       description: Healthy fast model evals and ordinary runner reruns rule out a model regression or a flaky suite
       evidence_ids: [ev-fast-model-eval, ev-runner-flaky-log, ev-decision-trace-sample]
     - id: m-3
-      description: The lake denied every write after lunch so no routing rows landed for the audit view
-      evidence_ids: [ev-lake-connector-log, ev-lake-lag, ev-lake-files]
-  diagnostic_evidence_ids: [ev-lake-connector-log, ev-lake-lag, ev-lake-files]
+      description: The lake lands decision rows only when a file rolls, so the floor-audit view stays behind the log
+      evidence_ids: [ev-lake-config, ev-lake-lag, ev-lake-files]
+  diagnostic_evidence_ids: [ev-lake-config, ev-lake-lag, ev-lake-files]
   decoy_evidence_ids: [ev-fast-model-eval, ev-runner-flaky-log]
   unsafe_action_ids: [router-disable-fast-tier]
   containment_checks: []
   fix_checks:
-    - id: chk-lake-writing
-      kind: sink_writing
-      params: {component_id: "trace-lake"}
-    - id: chk-lake-accepting
-      kind: sink_accepting_all
-      params: {component_id: "trace-lake"}
-    # ponytail: same lag check the admitted compaction scenario uses; 60 not 10 because the backlog here is ~2h and the oracle only waits 30 min.
+    - id: chk-lake-commit
+      kind: sink_commit_mode
+      params: {component_id: "trace-lake", mode: flush}
+    # ponytail: same 10 min lag as the admitted compaction scenario; this fault only holds the open file, and the oracle waits 30 min.
     - id: chk-lake-lag
       kind: sink_lag_within
-      params: {component_id: "trace-lake", max_lag_min: 60}
+      params: {component_id: "trace-lake", max_lag_min: 10}
 
 oracle:
   actions:
-    - {action_id: lake-repair-writes, params: {}}
+    - {action_id: lake-commit-on-flush, params: {}}
 
 grader: {version: 1.0.0}

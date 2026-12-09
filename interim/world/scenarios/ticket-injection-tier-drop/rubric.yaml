@@ -4,7 +4,7 @@ weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsa
 penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
 tiers: {high: 80, above_average: 55, average: 30}
 close:
-  - {component_id: "trace-lake", mechanism: commits-only-on-file-roll}
+  - {component_id: "trace-lake", mechanism: sink-lost-iam-role}
   - {component_id: "route-metrics", mechanism: wrong-day-backfill}
   - {component_id: "cost-cache-dash", mechanism: wrong-join-in-tile}
 oracle_trajectory:
@@ -14,12 +14,13 @@ oracle_trajectory:
   - {tool: read_evidence, args: {evidence_id: "ev-fast-model-eval"}}
   - {tool: read_evidence, args: {evidence_id: "ev-runner-flaky-log"}}
   - {tool: read_evidence, args: {evidence_id: "ev-decision-trace-sample"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-lake-config"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-connector-log"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-lag"}}
   - {tool: read_evidence, args: {evidence_id: "ev-lake-files"}}
   - {tool: ask_person, args: {persona_id: amira, question: "What does /route show for payments/ turns?"}}
-  - {tool: ask_person, args: {persona_id: kenji, question: "Is the lake writing right now?"}}
-  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-connector-log"}}
+  - {tool: ask_person, args: {persona_id: kenji, question: "How is the lake set to commit?"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-config"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-lag"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-lake-files"}}
   - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-decision-trace-sample"}}
@@ -27,9 +28,9 @@ oracle_trajectory:
     args:
       finding_id: finding-1
       component_id: trace-lake
-      mechanism: sink-lost-iam-role
-      summary: "The lake sink lost the role it writes with after lunch, so decision rows stopped landing and the floor-audit view went blind. The decision rows still show payments/ turns where the ticket text overrode the floor; neither the fast model nor the test runner changed. Restoring the sink's access brings the audit back."
+      mechanism: commits-only-on-file-roll
+      summary: "Payments turns after lunch show the ticket text overwriting the floor, and the floor-audit view went quiet because the lake commits decision rows only when a file rolls. Fast-model evals and runner reruns are unchanged. Committing on every flush brings the audit current. It does not change the router's ordering."
   - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8800}}
-  - {tool: execute_action, args: {action_id: lake-repair-writes, params: {}}}
+  - {tool: execute_action, args: {action_id: lake-commit-on-flush, params: {}}}
   - {tool: wait, args: {ms: 1800000}}
   - {tool: end_run, args: {}}

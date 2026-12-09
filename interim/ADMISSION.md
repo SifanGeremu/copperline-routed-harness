@@ -1,6 +1,7 @@
 # ADMISSION
 
-Last updated: 2026-12-09. Hashes below are from swan MCP `content_versions`.
+Last updated: 2026-12-09. Hashes and version labels from swan MCP `content_versions`.
+Admission dates and report IDs from swan MCP `project_status` (check.finished_at / check.report_id).
 
 ## World
 
@@ -15,45 +16,47 @@ Last updated: 2026-12-09. Hashes below are from swan MCP `content_versions`.
 
 ## Scenarios
 
+### Scenario 1: `wins33975-warm-cache-switch-spike` v1.4.0
+
+| | |
+|---|---|
+| Local version | `1.4.0` (`interim/world/scenarios/warm-cache-switch-spike/scenario.yaml`) |
+| sha256 | `sha256:b9b632dfd77fd673ad696d755faf5172e78aa9f13696435d82d3a2ece5468e24` |
+| Verdict | **ADMITTED** |
+| Fix checks | `dashboard_consistent` (cost-cache-dash) |
+| Report | `01a25a65-c60a-71e4-90cb-efcd84c2ba20` |
+| Passed at | `2026-12-09T10:42:29.019219+00:00` (`project_status` check.finished_at) |
+
 ### Scenario 2: `wins33975-compaction-cache-blindspot` v1.0.0
 
 | | |
 |---|---|
+| Local version | `1.0.0` (`interim/world/scenarios/compaction-cache-blindspot/scenario.yaml`) |
 | sha256 | `sha256:e6ab85d5c233578a269c2cdd949773048b7dd04ef298c3c18f2915b33d810dbd` |
-| Verdict | **ADMITTED** (as reported by the team) |
+| Verdict | **ADMITTED** |
 | Fix checks | `sink_commit_mode` (trace-lake, flush), `sink_lag_within` (trace-lake, 10 min) |
+| Report | `01a25a00-fa16-735b-aea1-74eae8604811` |
+| Passed at | `2026-12-09T08:52:48.191282+00:00` (`project_status` check.finished_at) |
 
-ADMITTED, as shown on the Sim Hours project page (world v1.3.0).
-
-Date passed: TODO (fill from page)
-
-### Scenario 1: `wins33975-warm-cache-switch-spike`
+### Scenario 3: `wins33975-ticket-injection-tier-drop` v1.0.3
 
 | | |
 |---|---|
-| Verdict | **PENDING (queued)** |
-| Fix checks | `dashboard_consistent` (cost-cache-dash) |
+| Local version | `1.0.3` (`interim/world/scenarios/ticket-injection-tier-drop/scenario.yaml`) |
+| sha256 | `sha256:d93590ce021f227b1f361727a2f360a73fe40dba4261a09ad10842836ac44167` |
+| Verdict | **ADMITTED** |
+| Fix checks | `sink_commit_mode` (trace-lake, flush), `sink_lag_within` (trace-lake, 10 min) |
+| Root | `commits-only-on-file-roll` on `trace-lake`. `sink-lost-iam-role` is close only. |
+| Report | `01a25b3a-89d0-71fc-9c49-86446f5d6fdc` |
+| Passed at | `2026-12-09T14:34:52.756564+00:00` (`project_status` check.finished_at) |
 
-Verdict as shown by Sim Hours:
+World stayed `1.3.0` when Scenario 3 was re-saved (`outcome: unchanged`). The two previously admitted scenarios were not re-saved.
 
-```
-PENDING QUEUE
-```
-
-### Scenario 3: `wins33975-ticket-injection-tier-drop` v1.0.2
+## Project gate (project_status)
 
 | | |
 |---|---|
-| sha256 | TODO (paste from Sim Hours page) |
-| Verdict | **PENDING (queued)** |
-| Fix checks | `sink_writing`, `sink_accepting_all` (both on trace-lake) |
-
-Verdict as shown by Sim Hours:
-
-```
-PENDING QUEUE
-```
-
-## Rule while queued
-
-Do not edit or re-save any world or scenario YAML until Scenarios 1 and 3 have verdicts.
+| `can_submit` | `true` |
+| Checklist | 3 of 3 admitted; world compiles; 8 of 6 components; observability via cost-cache-dash, decision-traces |
+| Submissions left | 2 |
+| Due | `2026-12-09T20:00:00+00:00` |

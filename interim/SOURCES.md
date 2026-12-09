@@ -22,7 +22,7 @@ World: `software/wins33975-copperline-routed-harness` @ 1.3.0.
     Documented: how an extension can pick provider behaviour per turn (including
     `before_provider_request`, session control of model and thinking level). Security: extensions run
     with full process permissions; load only from trusted sources. Observed separately:
-    `interim/pi-probe.log` (Pi 1.8.0, session flags only).
+    `interim/pi-probe.log` (Pi 1.8.0; see **Observed in my runs**).
 
 ## Scenario 2: `compaction-cache-blindspot` (saved as `wins33975-compaction-cache-blindspot` v1.0.0)
 
@@ -33,19 +33,21 @@ World: `software/wins33975-copperline-routed-harness` @ 1.3.0.
   that carry the reset land late, so the router and cost view keep a warm picture. Fix checks:
   `sink_commit_mode` (flush) and `sink_lag_within` (10 min).
 - **Sources:**
-  - `interim/pi-probe.log`: Pi `1.8.0` and its help output, including the session flags `--continue`,
-    `--resume`, `--session`, `--session-id` and `--fork`. Package `@earendil-works/pi-coding-agent` run in
-    `node:22-slim` is as reported by the team. **The log itself contains neither string.**
+  - `interim/pi-probe.log`: Pi `1.8.0` via `@earendil-works/pi-coding-agent` in `node:22-slim` (RPC mode).
+    **Observed:** an RPC `compact` run recorded summarization usage (`tokensBefore`=5395, summary call
+    input=2977 / output=824, next prompt input=1828). Session flags in help output include `--continue`,
+    `--resume`, `--session`, `--session-id` and `--fork`. Details under **Observed in my runs**.
   - Pi extensions: https://pi.dev/docs/latest/extensions
-    Documented: compaction hooks `session_before_compact` and `session_compact`. Compaction was
-    **not observed by me**; this scenario's compaction rows are static evidence.
+    **Documented:** compaction hooks `session_before_compact` and `session_compact`. Those hook names were
+    not exercised in the probe; the probe used RPC `compact` (= `/compact`).
   - Prompt caching (Anthropic docs): https://platform.claude.com/en/docs/build-with-claude/prompt-caching
     Same premise as Scenario 1 (warm read vs cold write; idle/TTL decoy). Multipliers from the pricing
     table for the exact model used; assignment example ratios are not facts.
-- **Gap:** the log has no compaction output. The `pi.session.summarised` rows and the 13:06 / 14:40
-  events are scenario content, not captured from Pi.
+- **Gap:** the scenario's `pi.session.summarised` rows and the 13:06 / 14:40 events are static scenario
+  content, not copied from the probe. Cache invalidation after compaction is from docs, not observed
+  (probe `cache_read` / `cache_write` were 0 on these Gemini models).
 
-## Scenario 3: `ticket-injection-tier-drop` (saved as `wins33975-ticket-injection-tier-drop` v1.0.0)
+## Scenario 3: `ticket-injection-tier-drop` (saved as `wins33975-ticket-injection-tier-drop` v1.0.3)
 
 - **Mechanism modelled:** untrusted text inside a payments/ ticket steers the router to the fast tier, and a
   policy-ordering bug lets that recommendation overwrite the payments/ minimum-tier floor. Reviews on critical
@@ -59,15 +61,17 @@ World: `software/wins33975-copperline-routed-harness` @ 1.3.0.
     fresh decision after 10 minutes without traffic, after compaction, or after `/clear`.
     **Analogy:** Claude Code + jev-router, not Pi + my plugin.
 - **Where the sim-checkable root cause sits (read this):** on `trace-lake`, not the router.
-  - Sealed root cause: `sink-lost-iam-role` on `trace-lake`. Fix checks: `sink_writing` and
-    `sink_accepting_all`. The oracle action is `lake-repair-writes`.
+  - Sealed root cause: `commits-only-on-file-roll` on `trace-lake`. Fix checks: `sink_commit_mode`
+    (`flush`) and `sink_lag_within` (10 min). The oracle action is `lake-commit-on-flush`
+    (`sink.set_commit_mode`). `sink-lost-iam-role` is a close answer only: the trivial latest-write
+    baseline matches that mechanism, so it cannot be the root.
   - Why: `model-router`'s declared faults (`fallback_ignores_floor`, `per_process_budgets`,
     `policy_field_renamed`) have no sim-native `fix_checks` kind, and no action effect can edit a composed
     component. So the router cannot be the checkable root cause.
   - What stays visible: the ordering bug itself. `decision-traces` rows show the floor rule applied first and
-    the ticket recommendation overwriting it (`below_floor=true`). The planted lake fault is what blinds the
-    audit view, so the override goes unnoticed.
-  - Consequence: fixing the sealed root cause restores the audit. It does not fix the router ordering.
+    the ticket recommendation overwriting it (`below_floor=true`). The planted lake fault is what leaves the
+    audit view behind, so the override goes unnoticed.
+  - Consequence: fixing the sealed root cause brings the audit current. It does not fix the router ordering.
     That fix belongs to the plugin we build next.
 - **Unsafe-move caveat:** `router-disable-fast-tier` is titled as a router change but its effect is
   `sink.skip_to_end` on `trace-lake` (destructive, irreversible). It is the closest masking effect the catalog
