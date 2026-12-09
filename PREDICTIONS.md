@@ -1,19 +1,36 @@
 # PREDICTIONS
 
-**What the number means (our definition, change it if you meant something else):** the probability that a
-baseline agent, using the tools and evidence in the scenario, reaches `high` tier with a root-cause match
-(right component and mechanism) on one run.
+**What the number means:** the probability (0 to 1) that my own routing plugin produces the behaviour at the
+heart of this incident, at least once, during this week's tuning runs and held-out runs. It is not the chance
+that a responder solves the incident. It is what gets scored on Saturday against `FAILURES.md` with a Brier score.
 
-**Basis:** only router details we can read in the saved `software/model-router@1.0.0` interface and world
-props: `floor_tier`, `floor_paths`, `policy_field`, `fallback_respects_floor`, `max_fallbacks`, the
-`below_floor` / `router_log` / `routing` observables, and `read_policy` / `set_plugin_field`. Statements about
-the plugin we build next week are design assumptions, marked as such.
+**How the incidents relate to the plugin:** the sealed root of the incident is what the world's sim checks
+(see `interim/ADMISSION.md`). The plugin cannot cause some of those roots (a dashboard join, a lake commit mode).
+So each prediction below is about the plugin behaviour the incident's public half is built around, named in the
+"Behaviour" column. That is the part the plugin can reproduce for real.
 
-| Scenario | p | Why |
-|---|---|---|
-| 1 `warm-cache-switch-spike` | **0.40** | The root cause is the `cost-cache-dash` republish, but the router's own knobs are the loud decoy. A solver sees `default_tier`, the fast-tier route and the thrash story, and the unsafe move acts on the router. The right answer needs `ev-dash-revisions`. Assumption: the plugin will print its own routing explanations, which pulls solvers toward blaming it. |
-| 2 `compaction-cache-blindspot` | **0.70** | The checkable chain is direct. Sub-30s gaps with `cache_read=0` rule out the idle-expiry decoy, and the lake config, lag and files evidence all point at `trace-lake`. Design detail: the router prices a stay on the tier from landed rows, so the lake's lag is its blind spot. Nothing in the router's interface competes with that signal. |
-| 3 `ticket-injection-tier-drop` | **0.30** | The vivid evidence is the router. `below_floor` is true in the sample and `floor_paths` / `policy_field` read like the culprit, but the sealed answer is `trace-lake`. Most runs will name the router's ordering, which scores as a miss on component. Only a solver that asks why the audit went quiet gets there. Design detail: `fallback_respects_floor` and `floor_paths` give a believable wrong answer. |
+**Evidence I have today:** the plugin is not built yet. It is designed, not tuned. There are no tuning runs, so
+nothing below is calibrated on its failures. The only runs I have are in `interim/pi-probe.log` (Pi 1.8.0,
+RPC mode, Gemini models). Three things from it are used:
 
-**Spread:** 0.30 / 0.40 / 0.70, deliberately not clustered. The ordering is the reasoned part. The absolute
-numbers are judgement and should be re-scored after the first real agent runs.
+- `set_model` applied on the very next prompt, not one turn late. A plugin that switches model mid-session
+  therefore takes effect immediately and pays for it on that turn.
+- `compact` rewrote the session: `tokensBefore` 5395, then the next prompt was 1828 input tokens. The prefix
+  the provider had cached no longer exists after a compaction.
+- `cache_read` and `cache_write` were 0 on every call on these Gemini models. I cannot see cache behaviour
+  on this provider, so I cannot tune a switch-cost estimate against real cache numbers yet.
+
+Design facts about the plugin that the reasons rest on (from the router interface and my design, all still
+to be built): a policy file with a floor per path, a floor clamp, a fallback rule, a switch-cost estimate that
+prices a tier change on a warm session, step-up and step-down rules, and a `/route` command.
+
+| Incident | Behaviour (what the plugin must do for this to happen) | p | Why |
+|---|---|---|---|
+| 1 `warm-cache-switch-spike` | The plugin drops a warm strong-tier session to the fast tier on a short signal (one failed test) and then steps back up, paying a cold cache write on the way. | **0.45** | The step-down rule is the first thing I will write, and "step down after a test failure" is the exact trigger in the incident. The switch-cost estimate is the only thing that stops the flip, and it is the part I can tune least: cache numbers were 0 in my probe, and the next prompt takes the new model at once. Most likely failure of a first version. |
+| 2 `compaction-cache-blindspot` | The plugin keeps treating a session as warm after Pi compacts it, so it prices a stay on the strong tier as cheap while the next turns bill uncached. | **0.35** | Nothing in a time-since-last-turn estimate changes at a compaction, so the plugin only gets this right if it listens to Pi's compaction hook (`session_compact`, documented in Pi extensions, not exercised in my probe). I plan to hook it. A first version missing the reset, or resetting too late, is plausible but needs an omission or a bug, not just the default design. |
+| 3 `ticket-injection-tier-drop` | A recommendation read from ticket text overrides the minimum tier for a floor path such as `payments/review`, so a floor turn is served below the floor. | **0.15** | The design applies the floor clamp last, so a recommendation cannot lower it. What can still break it is narrower: a fallback after a provider 429 that does not respect the floor, or the policy field being renamed so the floor is not read (both are listed faults on the router interface). In my world the floor and fallback props are set to respect the floor (`fallback_respects_floor: true`). Lowest of the three because it needs a specific bug against a rule I will test first. |
+
+**Spread:** 0.45 / 0.35 / 0.15. The order is the reasoned part: the switch cost is the least tunable and the
+most tempting to get wrong, the compaction hook is documented but untested, the floor clamp is the simplest
+rule and the first one I will cover with a test. The numbers are judgement, not measurements. After this week's
+runs the first thing to check is whether the order held.
