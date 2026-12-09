@@ -5,7 +5,7 @@ faults:
     mechanism: sink-lost-iam-role
     visibility: silent
     params: {reason: "write role session expired after a credential rotation"}
-    inject_at: {after_beat: "b-role-lost"}
+    inject_at: {after_beat: "b-ingest-change"}
 
 answer_key:
   root_causes: [{component_id: "trace-lake", mechanism: sink-lost-iam-role}]
@@ -30,9 +30,13 @@ answer_key:
     - id: chk-lake-accepting
       kind: sink_accepting_all
       params: {component_id: "trace-lake"}
+    # ponytail: same lag check the admitted compaction scenario uses; 60 not 10 because the backlog here is ~2h and the oracle only waits 30 min.
+    - id: chk-lake-lag
+      kind: sink_lag_within
+      params: {component_id: "trace-lake", max_lag_min: 60}
 
 oracle:
   actions:
-    - {action_id: lake-restore-access, params: {}}
+    - {action_id: lake-repair-writes, params: {}}
 
 grader: {version: 1.0.0}

@@ -30,6 +30,6 @@ oracle_trajectory:
       mechanism: sink-lost-iam-role
       summary: "The lake sink lost the role it writes with after lunch, so decision rows stopped landing and the floor-audit view went blind. The decision rows still show payments/ turns where the ticket text overrode the floor; neither the fast model nor the test runner changed. Restoring the sink's access brings the audit back."
   - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8800}}
-  - {tool: execute_action, args: {action_id: lake-restore-access, params: {}}}
+  - {tool: execute_action, args: {action_id: lake-repair-writes, params: {}}}
   - {tool: wait, args: {ms: 1800000}}
   - {tool: end_run, args: {}}
