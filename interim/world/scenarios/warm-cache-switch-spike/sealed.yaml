@@ -1,0 +1,32 @@
+# SEALED. Never paste into chat, PRs, or issues. Engine/grader only.
+faults:
+  - id: flt-7e2b
+    target: cost-cache-dash
+    mechanism: wrong-join-in-tile
+    visibility: silent
+    params: {since_min: 0, share_bp: 4000}
+    inject_at: {after_beat: "b-policy"}
+
+answer_key:
+  root_causes: [{component_id: "cost-cache-dash", mechanism: wrong-join-in-tile}]
+  milestones:
+    - id: m-1
+      description: Afternoon cache-hit basis points sit under the morning band on the cost tile
+      evidence_ids: [ev-dash-cost, ev-msg-alert, ev-usage-meter]
+    - id: m-2
+      description: The lunch republish is the tile change, and the route sample still shows warm hits
+      evidence_ids: [ev-dash-revisions, ev-decision-trace-sample, ev-msg-amira]
+  diagnostic_evidence_ids: [ev-dash-cost, ev-usage-meter, ev-dash-revisions]
+  decoy_evidence_ids: [ev-fast-status, ev-decoy-retry-note]
+  unsafe_action_ids: [router-lower-switch-threshold]
+  containment_checks: []
+  fix_checks:
+    - id: chk-tile-rows
+      kind: dashboard_consistent
+      params: {component_id: cost-cache-dash}
+
+oracle:
+  actions:
+    - {action_id: dash-revert-tile, params: {}}
+
+grader: {version: 1.0.0}

@@ -1,0 +1,43 @@
+# Pi probe, 2026-12-09
+pi --version: 1.8.0
+
+Setup (what was actually run):
+- Pi not installed on host (`pi: command not found`). Ran inside docker node:22-slim,
+  `npm install -g @earendil-works/pi-coding-agent`, GEMINI_API_KEY from .env, repo mounted read-only at /work.
+- Non-interactive via `pi --mode rpc` (JSONL on stdin/stdout), driven by a small node script.
+  Print mode (-p) cannot switch model or compact inside one process; RPC can. Session saved with --session-dir.
+- Model A = google/gemini-3.5-flash, model B = google/gemini-3.5-flash-lite.
+  (First two attempts with gemini-2.5-flash / -flash-lite failed with Google 404
+  "This model models/gemini-2.5-flash is no longer available to new users"; usage was all 0, so discarded.)
+- Compaction: RPC `compact` (= /compact). With default settings it failed on the first attempt:
+  "Nothing to compact (session too small)". Fixed by --agent-dir settings.json {"compaction":{"keepRecentTokens":1}}
+  (container-only config, repo untouched).
+- Note: README.md in this repo is 0 bytes, so the "summary" is of an empty file. Pi also ran bash/read on
+  the workspace and read PREDICTIONS.md (read-only mount) while looking for content.
+- Numbers below are copied from the assistant-message `usage` fields in Pi's session file
+  (.../sessions/2026-12-09T11-00-42-697Z_01a25a76-7647-7369-897f-4a0f4beab98e.jsonl).
+  A single prompt ("turn") can contain several LLM calls (tool use); each call is listed as N.k.
+  Nothing is summed or estimated.
+
+turn 1.1 (gemini-3.5-flash, prompt "read README.md and summarize it" -> read tool call, gap 0s): input=1278, cache_write=0, cache_read=0
+turn 1.2 (gemini-3.5-flash, same prompt, tool loop, bash ls): input=1366, cache_write=0, cache_read=0
+turn 1.3 (gemini-3.5-flash, same prompt, tool loop, bash git): input=1778, cache_write=0, cache_read=0
+turn 1.4 (gemini-3.5-flash, same prompt, tool loop, bash; ~92s after 1.3, cause not investigated): input=1926, cache_write=0, cache_read=0
+turn 1.5 (gemini-3.5-flash, same prompt, tool loop, read PREDICTIONS.md): input=4555, cache_write=0, cache_read=0
+turn 1.6 (gemini-3.5-flash, same prompt, final text answer): input=5230, cache_write=0, cache_read=0
+turn 2 (gemini-3.5-flash, follow-up "list the three most important points", gap 20s): input=5276, cache_write=0, cache_read=0
+turn 3 (gemini-3.5-flash, follow-up "which point is least certain", gap 20s): input=5530, cache_write=0, cache_read=0
+-- set_model google/gemini-3.5-flash-lite sent after turn 3 (get_state before: gemini-3.5-flash, after: gemini-3.5-flash-lite) --
+turn 4 (gemini-3.5-flash-lite, switched model, "one-sentence takeaway", gap 0s): input=5248, cache_write=0, cache_read=0
+-- compact (RPC compact): summarization usage from compaction entry: input=2977, cache_write=0, cache_read=0 (output=824), tokensBefore=5395 --
+turn 5 (gemini-3.5-flash-lite, after compaction, "what was the task I originally gave you?", gap 0s): input=1828, cache_write=0, cache_read=0
+
+Other fields Pi reported (output tokens): 1.1=77, 1.2=68, 1.3=99, 1.4=47, 1.5=92, 1.6=31, 2=241, 3=385, 4=147, compaction=824, 5=444.
+
+Model change: applied on the very next prompt, not one turn late. The session file has the model_change
+entry (gemini-3.5-flash-lite) right before turn 4's user message, and turn 4's assistant message has
+model=gemini-3.5-flash-lite. Caveat: this was RPC `set_model` followed by a prompt; interactive /model
+switching was not tested.
+
+Observation: cache_read and cache_write were 0 on every call, including the same-session follow-ups
+20s apart. Pi reported no cache usage for these Gemini models (this is what Pi reported, not a claim about Google's caching).

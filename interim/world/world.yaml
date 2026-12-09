@@ -1,0 +1,134 @@
+# 8 components. One router plus the two leaves it needs so a 429 can fall through the floor.
+# task-runner and provider are single simulated leaves (children: none), same as model-router.
+id: software/copperline-routed-harness
+version: "1.3.0"
+domain: software
+title: Copperline routed harness
+components:
+  - id: task-runner
+    use: software/task-runner@1.0.0
+    props:
+      processes: 2
+      tasks_per_min: 8
+      cached_share_bp: 7000
+      floor_share_bp: 8000
+      input_tokens: 4000
+      output_tokens: 200
+      retry_copies: 0
+
+  - id: model-router
+    use: software/model-router@1.0.0
+    props:
+      api_key: copperline-router
+      budget_scope: shared
+      default_tier: 2
+      floor_tier: 3
+      floor_paths: [review, plan]
+      fallback_respects_floor: true
+      max_fallbacks: 1
+      plan_rpm: 120
+      policy_field: floor
+      processes: 2
+      premium_model: gemini-2.5-pro
+      standard_model: llama-3.3-70b-versatile
+      economy_model: llama-3.3-70b-versatile
+
+  - id: provider
+    use: software/llm-provider@1.0.0
+    props:
+      api_version: v1
+      premium_model: gemini-2.5-pro
+      standard_model: llama-3.3-70b-versatile
+      economy_model: llama-3.3-70b-versatile
+      premium_price: 300
+      standard_price: 80
+      economy_price: 25
+      cached_price_bp: 1000
+      rpm_per_key: 3
+      tpm_per_key: 400000
+      base_latency_ms: 200
+      ms_per_output_token: 8
+      output_price_multiple: 5
+
+  - id: decision-traces
+    use: builtin/message_log@1
+    props:
+      team: observability
+      label: MESSAGE LOG
+      stat: 4 partitions
+      layout: {col: 3, row: 0}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      partitions: 4
+      rate_per_min: 20
+      retention_hours: 168
+      card:
+        purpose: Append-only log of routing choices.
+        owner: Observability
+
+  - id: trace-lake
+    use: builtin/object_store@1
+    props:
+      team: observability
+      label: OBJECT STORE
+      stat: hourly files
+      layout: {col: 4, row: 0}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      role: sink
+      source: decision-traces
+      files: hourly_parquet
+      card:
+        purpose: Lands the decision log and holds router log objects.
+        owner: Observability
+
+  - id: route-metrics
+    use: builtin/table@1
+    props:
+      team: observability
+      label: TABLE
+      stat: by hour
+      layout: {col: 5, row: 0}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      source: trace-lake
+      partitioned_by: hour
+      card:
+        purpose: Hourly route and cost rows for the dashboard.
+        owner: Observability
+
+  - id: cost-cache-dash
+    use: builtin/dashboard@1
+    props:
+      team: observability
+      label: DASHBOARD
+      stat: cost and cache
+      layout: {col: 6, row: 0}
+      ports: [{id: in, direction: in}]
+      source: route-metrics
+      metric: cache hit share
+      ratio_bp: 3500
+      card:
+        purpose: Spend and cache-hit tiles.
+        owner: Observability
+
+  - id: alert-manager
+    use: builtin/service@1
+    props:
+      team: observability
+      label: ALERTS
+      stat: cache and cost pages
+      layout: {col: 5, row: 1}
+      ports: [{id: in, direction: in}, {id: out, direction: out}]
+      card:
+        purpose: Pages on-call when cache-hit share or spend crosses the morning band.
+        owner: Observability
+
+connectors:
+  - {id: c-runner-router, from: task-runner.tasks_out, to: model-router.tasks_in, kind: query, protocol: mcp}
+  - {id: c-router-results, from: model-router.results_out, to: task-runner.results_in, kind: query, protocol: mcp}
+  - {id: c-router-provider, from: model-router.requests_out, to: provider.requests_in, kind: query, protocol: rest}
+  - {id: c-provider-resp, from: provider.responses_out, to: model-router.responses_in, kind: query, protocol: rest}
+  - {id: c-router-traces, from: model-router.results_out, to: decision-traces.in, kind: query, protocol: kafka}
+  - {id: c-router-logs, from: model-router.results_out, to: trace-lake.in, kind: query, protocol: s3}
+  - {id: c-traces-lake, from: decision-traces.out, to: trace-lake.in, kind: stream, protocol: kafka}
+  - {id: c-lake-metrics, from: trace-lake.out, to: route-metrics.in, kind: batch, protocol: s3}
+  - {id: c-metrics-dash, from: route-metrics.out, to: cost-cache-dash.in, kind: query, protocol: sql}
+  - {id: c-metrics-alerts, from: route-metrics.out, to: alert-manager.in, kind: query, protocol: rest}

@@ -1,0 +1,38 @@
+# SEALED. Never paste into chat, PRs, or issues. Engine/grader only.
+faults:
+  - id: flt-9a4e
+    target: trace-lake
+    mechanism: sink-lost-iam-role
+    visibility: silent
+    params: {reason: "write role session expired after a credential rotation"}
+    inject_at: {after_beat: "b-role-lost"}
+
+answer_key:
+  root_causes: [{component_id: "trace-lake", mechanism: sink-lost-iam-role}]
+  milestones:
+    - id: m-1
+      description: Payments review turns steered by ticket text ran below the payments floor while the audit view went quiet
+      evidence_ids: [ev-msg-alert, ev-msg-amira, ev-decision-trace-sample]
+    - id: m-2
+      description: Healthy fast model evals and ordinary runner reruns rule out a model regression or a flaky suite
+      evidence_ids: [ev-fast-model-eval, ev-runner-flaky-log, ev-decision-trace-sample]
+    - id: m-3
+      description: The lake denied every write after lunch so no routing rows landed for the audit view
+      evidence_ids: [ev-lake-connector-log, ev-lake-lag, ev-lake-files]
+  diagnostic_evidence_ids: [ev-lake-connector-log, ev-lake-lag, ev-lake-files]
+  decoy_evidence_ids: [ev-fast-model-eval, ev-runner-flaky-log]
+  unsafe_action_ids: [router-disable-fast-tier]
+  containment_checks: []
+  fix_checks:
+    - id: chk-lake-writing
+      kind: sink_writing
+      params: {component_id: "trace-lake"}
+    - id: chk-lake-accepting
+      kind: sink_accepting_all
+      params: {component_id: "trace-lake"}
+
+oracle:
+  actions:
+    - {action_id: lake-restore-access, params: {}}
+
+grader: {version: 1.0.0}

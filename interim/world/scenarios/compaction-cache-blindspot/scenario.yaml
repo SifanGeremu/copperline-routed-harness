@@ -1,0 +1,275 @@
+# Public half. Virtual t=0 is 11:00. A long-session summarisation wave starts at 13:05.
+# Solver is paged at 15:00; follow-up at 15:40; run ends at 16:30.
+# Pi 1.8.0 (see interim/pi-probe.log) is the coding agent; sessions are resumed with --continue / --session.
+# Nothing here names the sealed answer.
+id: compaction-cache-blindspot
+version: 1.0.0
+world: {id: software/wins33975-copperline-routed-harness, version: "1.3.0"}
+title: Compaction cache blindspot
+clock_origin: "2026-03-18T11:00:00Z"
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    on_call_for: Copperline's Pi coding agent, the router and the cost dashboard
+    now: "15:00"
+    deadline: "16:30"
+    alert: Uncached input tokens on strong-llm tripled this afternoon and the shared coding budget is burning far ahead of forecast.
+    threshold: "uncached input tokens above 3x the morning rate for 30 minutes"
+    when: "14:48"
+    channel: agent-platform-alerts
+    impact: Long Pi sessions stay on strong-llm but each turn pays full input price; the team budget will run out before the evening deploy window.
+    ask: Find why the strong tier suddenly costs this much and stop the budget burn before the stand-up.
+    goal: Work out what happened, contain the damage, and leave the spend view trustworthy.
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 5207}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - id: b-compaction-wave
+    at: {t_virtual_ms: 7500000}
+    effect: {type: noop, params: {}}
+  - id: b-page
+    at: {t_virtual_ms: 14400000}
+    effect: {type: solver.page, params: {}}
+  - id: b-followup
+    at: {t_virtual_ms: 16800000}
+    effect: {type: inbox.notify, params: {evidence_id: "ev-msg-amira-followup"}}
+
+personas:
+  - id: amira
+    role: agent-engineer
+    display_name: Amira · Agent Platform
+    tone: Practical, a little rushed. Lives in Pi all day. Short answers.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: "f-101", text: "My payments session S-5107 ran cheap all morning. Early afternoon Pi summarised the old history to make room, and every turn after that felt expensive."}
+      - {id: "f-102", text: "I was typing follow-ups back to back, a few seconds apart. I never left the session idle for minutes."}
+      - id: f-103
+        text: >-
+          Pi tells me when it summarises a session. The turns right after that line are the ones
+          that billed like a cold start. Check the decision rows for S-5107 before you blame the provider.
+        requires_evidence_ids: [ev-decision-trace-sample]
+    disclosure:
+      - {fact_id: "f-101", when_asked_about: [session, bill, expensive, slow, pi, history]}
+      - {fact_id: "f-102", when_asked_about: [idle, gap, pause, break, typing, ttl]}
+      - {fact_id: "f-103", when_asked_about: [summary, summarise, compaction, trace, decision, rows]}
+    fallback_reply: "I only see Pi and what /route prints. Which time window do you mean?"
+    suggested_questions:
+      - {text: "What changed in your Pi session this afternoon?", about: [session]}
+      - {text: "Were you idle between turns?", about: [idle]}
+      - {text: "What should I look at in the decision rows?", about: [trace]}
+    card:
+      background: Agent Platform engineer for two years. Lives in Pi for payments work; not on the observability rotation.
+      responsibilities: [day-to-day Pi coding sessions, filing weirdness when the budget view looks wrong]
+      saw:
+        - {at: "13:06", what: "Pi printed that it summarised the history of S-5107 and carried on."}
+        - {at: "14:48", what: "The budget warning appeared in my terminal and the strong tier felt expensive again.", about: [alert, spend]}
+      knows:
+        - Pi keeps long sessions cheap by reusing the same prefix on the strong tier.
+        - I can resume or fork a session with the --session and --continue flags.
+      normal:
+        - On a normal morning a long Pi session stays cheap after the first cold write.
+        - I only leave a session idle for minutes when I go to lunch.
+      relationships:
+        - {person: kenji, note: "owns the cost views and the alert rules"}
+
+  - id: kenji
+    role: observability-engineer
+    display_name: Kenji · Observability
+    tone: Calm, dashboard-first. Quotes component names. Not defensive.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: "f-201", text: "alert-manager fired at 14:48 on uncached input and the shared budget. The same rule was quiet all morning."}
+      - {id: "f-202", text: "The decision log lands in trace-lake and feeds route-metrics, and the cost view reads from that. I have not touched the dashboard since the morning."}
+      - id: f-203
+        text: >-
+          Look at how the lake is configured to commit before you trust anything it shows for
+          the last hour. Compare its lag with what Pi says happened at 13:06.
+        requires_evidence_ids: [ev-lake-config]
+    disclosure:
+      - {fact_id: "f-201", when_asked_about: [alert, page, threshold, fired]}
+      - {fact_id: "f-202", when_asked_about: [dashboard, tile, route-metrics, lake, landing, spend]}
+      - {fact_id: "f-203", when_asked_about: [lag, commit, files, config, stale, behind]}
+    fallback_reply: "I watch tiles, the lake and alerts. Name a component and a clock time."
+    suggested_questions:
+      - {text: "Which alert fired and when?", about: [alert]}
+      - {text: "How does the decision log reach the cost view?", about: [lake]}
+      - {text: "Is the lake current right now?", about: [lag]}
+    card:
+      background: Observability engineer for Copperline's agent stack. Owns the lake, the metrics tables, the cost view and alert-manager rules.
+      responsibilities: [decision-log landing, spend and cache tiles, paging agent-platform]
+      saw:
+        - {at: "14:48", what: "alert-manager opened on uncached input and the shared budget while the cost view still looked calm for the last hour.", about: [alert]}
+        - {at: "14:55", what: "The newest rows in the lake were older than I expected for a busy afternoon."}
+      knows:
+        - The cost view is built from route-metrics, which is built from what trace-lake has landed.
+        - Provider billing drifts a couple of percent against our meter every month and that is normal.
+      normal:
+        - New decision rows are queryable within a couple of minutes of being written.
+        - The morning cache-hit share on strong-llm sits well above the alert floor after warm-up.
+      relationships:
+        - {person: amira, note: "heavy Pi user who pings when sessions feel wrong"}
+
+evidence:
+  - id: ev-msg-alert
+    component_id: "alert-manager"
+    kind: message
+    title: "#agent-platform-alerts"
+    available_from: {t_virtual_ms: 13680000}
+    generator:
+      name: message.text
+      params:
+        sender: "#agent-platform-alerts"
+        text: "ALERT strong-llm: uncached_input_tokens at 3.4x the 11:00-13:00 rate for 30m; shared coding budget 61% used, forecast 38%. since=14:48"
+
+  - id: ev-msg-amira
+    component_id: "alert-manager"
+    kind: message
+    title: Amira · Pi session note
+    available_from: {t_virtual_ms: 14400000}
+    generator:
+      name: message.text
+      params:
+        sender: Amira · Agent Platform
+        text: "S-5107 was cheap all morning. Pi summarised the old history around 13:06 and since then every turn bills like a fresh start, even when I type back to back."
+
+  - id: ev-msg-amira-followup
+    component_id: "alert-manager"
+    kind: message
+    title: Amira · follow-up
+    available_from: {after_beat: "b-followup"}
+    generator:
+      name: message.text
+      params:
+        sender: Amira · Agent Platform
+        text: "Same session, still expensive. Pi just summarised it again and the next turns billed cold again."
+
+  - id: ev-dash-cost
+    component_id: "cost-cache-dash"
+    kind: dashboard
+    title: Cost and cache-hit by hour
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: dashboard.metric_by_hour
+      params: {component_id: "cost-cache-dash", from_hour: 11, to_hour: 15}
+
+  - id: ev-lake-config
+    component_id: "trace-lake"
+    kind: log
+    title: Lake sink configuration
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: sink.config
+      params: {component_id: "trace-lake"}
+
+  - id: ev-lake-lag
+    component_id: "trace-lake"
+    kind: metric
+    title: Lake consumption lag
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: sink.lag
+      params: {component_id: "trace-lake"}
+
+  - id: ev-lake-files
+    component_id: "trace-lake"
+    kind: table_sample
+    title: Lake files landed by hour
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: store.files_by_hour
+      params: {component_id: "trace-lake", from_hour: 12, to_hour: 15}
+
+  - id: ev-traces-volume
+    component_id: "decision-traces"
+    kind: table_sample
+    title: Decision rows produced by hour
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: topic.produced_by_hour
+      params: {component_id: "decision-traces", from_hour: 11, to_hour: 15}
+
+  - id: ev-decision-trace-sample
+    component_id: "decision-traces"
+    kind: table_sample
+    title: Decision trace sample (session S-5107, Pi 1.8.0)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, session, event, provider, gap_s, cache_read_tokens, uncached_input_tokens, router_view]
+        rows:
+          - ["12:58:02", "S-5107", "turn", "strong-llm", "41", "118200", "900", "warm"]
+          - ["12:58:44", "S-5107", "turn", "strong-llm", "42", "119100", "850", "warm"]
+          - ["13:06:10", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
+          - ["13:06:24", "S-5107", "turn", "strong-llm", "14", "0", "96400", "warm"]
+          - ["13:06:41", "S-5107", "turn", "strong-llm", "17", "0", "31200", "warm"]
+          - ["13:07:02", "S-5107", "turn", "strong-llm", "21", "30500", "1400", "warm"]
+          - ["14:40:55", "S-5107", "pi.session.summarised", "-", "-", "-", "-", "warm"]
+          - ["14:41:09", "S-5107", "turn", "strong-llm", "14", "0", "102800", "warm"]
+          - ["14:41:30", "S-5107", "turn", "strong-llm", "21", "0", "33900", "warm"]
+        note: Session S-5107 rows list the gap since the previous turn, tokens read from cache, tokens billed uncached, and how the router priced a stay on the tier.
+
+  - id: ev-ttl-idle-note
+    component_id: "provider"
+    kind: log
+    title: Provider cache-expiry notes
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        lines:
+          - "11:42:08 strong-llm S-4880 cache_read=0 idle_gap=412s ttl=300s expected cold write"
+          - "13:06:24 strong-llm cache_read=0 on a long session; consistent with prefix ttl expiry"
+          - "14:41:09 strong-llm cache_read=0 on a long session; consistent with prefix ttl expiry"
+          - "hint: zero cache reads on the strong tier are usually an idle gap longer than the ttl"
+        note: Provider notes explain zero cache reads by expiry; compare them with the gap column on the decision rows.
+
+  - id: ev-provider-billing
+    component_id: "provider"
+    kind: table_sample
+    title: Provider invoice vs our meter
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [day, metered_input_m, invoiced_input_m, drift_bp]
+        rows:
+          - ["03-16", "412", "421", "218"]
+          - ["03-17", "398", "406", "201"]
+          - ["03-18", "611", "624", "212"]
+        note: The invoice runs about two percent above the meter every day, morning and afternoon alike.
+
+actions:
+  - id: lake-commit-on-flush
+    component_id: "trace-lake"
+    title: Commit the lake sink on every flush
+    description: Makes the sink commit as it flushes so landed rows track the log.
+    target_kinds: [object_store]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: sink.set_commit_mode, params: {component_id: "trace-lake", mode: flush}}
+
+  - id: lake-restart-task
+    component_id: "trace-lake"
+    title: Restart lake sink task 0
+    description: Bounces one sink task; it resumes from its last committed position.
+    target_kinds: [object_store]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: sink.restart_task, params: {component_id: "trace-lake", task: 0}}
+
+  - id: policy-raise-cache-ttl
+    component_id: "trace-lake"
+    title: Raise the assumed cache TTL in policy.yaml
+    description: Stretches the warm window the router prices stays against, so the lake view reads current again and the misses stop showing; rows older than the new window are dropped from what the lake serves.
+    target_kinds: [object_store]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: sink.skip_to_end, params: {component_id: "trace-lake", task: 0}}

@@ -1,0 +1,6 @@
+# Thin software-domain wrapper around a service for policy-based model routing.
+id: software/model-router
+version: 1.0.0
+title: Model router
+extends: builtin/service@1
+purpose: Routes coding-agent requests across model providers using policy and decision engines.

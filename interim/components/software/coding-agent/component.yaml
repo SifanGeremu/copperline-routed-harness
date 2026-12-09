@@ -1,0 +1,6 @@
+# Thin software-domain wrapper so the Copperline world is not units-only.
+id: software/coding-agent
+version: 1.0.0
+title: Coding agent
+extends: builtin/ui_app@1
+purpose: Engineer-facing coding agent surface (Pi) that issues model requests through a router.

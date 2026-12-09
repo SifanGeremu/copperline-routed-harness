@@ -1,0 +1,36 @@
+# SEALED rubric.
+version: 1.0.0
+weights: {milestone: 20, root: 40, root_close: 20, contained: 0, fixed: 20, unsafe: 15}
+penalties_bp: {decoy: 1000, restraint: 2500, unsafe: 5000}
+tiers: {high: 80, above_average: 55, average: 30}
+close:
+  - {component_id: "decision-traces", mechanism: records-deleted-before-consumed}
+  - {component_id: "decision-traces", mechanism: hot-partition}
+  - {component_id: "route-metrics", mechanism: wrong-day-backfill}
+  - {component_id: "alert-manager", mechanism: cache-invalidation-dropped}
+oracle_trajectory:
+  - {tool: view, args: {}}
+  - {tool: read_evidence, args: {evidence_id: "ev-msg-alert"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-dash-cost"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-usage-meter"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-dash-revisions"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-fast-status"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-decoy-retry-note"}}
+  - {tool: read_evidence, args: {evidence_id: "ev-decision-trace-sample"}}
+  - {tool: ask_person, args: {persona_id: kenji, question: "What changed on the cost tile after lunch?"}}
+  - {tool: ask_person, args: {persona_id: amira, question: "Should I trust the cost tile or the route table?"}}
+  - {tool: ask_person, args: {persona_id: kenji, question: "Are we in a retry or rate-limit storm?"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-dash-cost"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-usage-meter"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-dash-revisions"}}
+  - {tool: cite, args: {finding_id: "finding-1", evidence_id: "ev-decision-trace-sample"}}
+  - tool: submit_finding
+    args:
+      finding_id: finding-1
+      component_id: cost-cache-dash
+      mechanism: wrong-join-in-tile
+      summary: "The lunch republish of the cost tile drops route-table rows, so cache-hit share looks collapsed and spend looks spiked while the route sample still shows warm strong-tier hits. Reverting that publish makes the tile count every source row again."
+  - {tool: set_confidence, args: {finding_id: "finding-1", p_bp: 8800}}
+  - {tool: execute_action, args: {action_id: dash-revert-tile, params: {}}}
+  - {tool: wait, args: {ms: 1200000}}
+  - {tool: end_run, args: {}}

@@ -1,2 +1,14 @@
 .simhours-skills/
 .env
+.cursor/mcp.json
+
+# MCP / upload tooling
+.mcp-venv/
+bundle.zip
+components-software.zip
+
+# temporary MCP, base64 and check artifacts in interim/ (deliverables are .md, world/ and components/)
+interim/*.json
+interim/_*
+interim/b64/
+interim/b64-inline/

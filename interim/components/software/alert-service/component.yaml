@@ -1,0 +1,6 @@
+# Thin software-domain wrapper for routing cost/cache alerts.
+id: software/alert-service
+version: 1.0.0
+title: Alert service
+extends: builtin/service@1
+purpose: Evaluates cost and cache-hit thresholds and pages the on-call rotation.
